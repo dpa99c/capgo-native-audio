@@ -17,8 +17,7 @@ import androidx.media3.common.util.UnstableApi;
 
 @UnstableApi
 public class AudioDispatcher
-    implements MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener, MediaPlayer.OnSeekCompleteListener
-{
+    implements MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener, MediaPlayer.OnSeekCompleteListener {
 
     private final String TAG = "AudioDispatcher";
     private final MediaPlayer mediaPlayer;
@@ -47,7 +46,9 @@ public class AudioDispatcher
         );
         mediaPlayer.setVolume(volume, volume);
         currentVolume = volume;
-        mediaPlayer.setPlaybackParams(mediaPlayer.getPlaybackParams().setSpeed(1.0f));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            mediaPlayer.setPlaybackParams(mediaPlayer.getPlaybackParams().setSpeed(1.0f));
+        }
         mediaPlayer.prepare();
     }
 
@@ -105,6 +106,9 @@ public class AudioDispatcher
     }
 
     public void setRate(float rate) throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return;
+        }
         mediaPlayer.setPlaybackParams(mediaPlayer.getPlaybackParams().setSpeed(rate));
     }
 
@@ -187,8 +191,12 @@ public class AudioDispatcher
     public void onSeekComplete(MediaPlayer mp) {
         if (mediaState == PENDING_PLAY || mediaState == PENDING_LOOP) {
             Log.w("AudioDispatcher", "play " + mediaState);
-            mediaPlayer.start();
-            mediaState = PLAYING;
+            try {
+                mediaPlayer.start();
+                mediaState = PLAYING;
+            } catch (IllegalStateException ex) {
+                Log.e(TAG, "Caught IllegalStateException while starting audio after seek: " + ex.getLocalizedMessage());
+            }
         }
     }
 
