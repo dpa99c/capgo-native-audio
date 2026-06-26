@@ -23,6 +23,7 @@ public class AudioDispatcher
     private final MediaPlayer mediaPlayer;
     private int mediaState;
     private AudioAsset owner;
+    private volatile boolean released = false;
 
     private float currentVolume = 1.0f;
 
@@ -89,10 +90,11 @@ public class AudioDispatcher
     }
 
     public void stop() throws Exception {
+        mediaState = INVALID;
         if (mediaPlayer.isPlaying()) {
-            mediaState = INVALID;
             mediaPlayer.pause();
             mediaPlayer.seekTo(0);
+            mediaPlayer.setLooping(false);
         }
     }
 
@@ -118,7 +120,8 @@ public class AudioDispatcher
     }
 
     public void unload() throws Exception {
-        this.stop();
+        mediaState = INVALID;
+        released = true;
         mediaPlayer.release();
     }
 
@@ -189,8 +192,12 @@ public class AudioDispatcher
 
     @Override
     public void onSeekComplete(MediaPlayer mp) {
+        if (released) {
+            Log.w(TAG, "onSeekComplete called after release, ignoring");
+            return;
+        }
         if (mediaState == PENDING_PLAY || mediaState == PENDING_LOOP) {
-            Log.w("AudioDispatcher", "play " + mediaState);
+            Log.w(TAG, "play " + mediaState);
             try {
                 mediaPlayer.start();
                 mediaState = PLAYING;
@@ -214,3 +221,4 @@ public class AudioDispatcher
         return mediaState == PAUSE;
     }
 }
+
